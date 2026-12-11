@@ -95,6 +95,32 @@ Le mode Souple n'a pas imposé un seul terme par concept. Il a quand même suppr
 
 Une version antérieure du skill d'origine ajoutait deux faits : qu'un cache normal compare les requêtes par texte exact, et que ce cache ne stocke aucune donnée hors de votre stack. L'original n'affirme aucun des deux. Une réécriture qui ajoute un fait n'est plus une réécriture.
 
+### Exemple E — Consigne entre agents, pièges propres au français
+
+**Avant :**
+> Comme le quota ne permet que 1.500 requêtes par jour, il faut que l'agent ne relance l'extraction qu'après le 03/04/2026, et tous les fichiers ne doivent pas être retraités : celui-ci doit ignorer les éventuels doublons, les fichiers vides, etc.
+
+**Infractions repérées :**
+- « Comme » en tête de phrase : cause ou comparaison ? Ici, une cause.
+- Deux « ne… que » : ce sont des restrictions, pas des négations.
+- « 1.500 » : 1500 ou 1,5 ?
+- « il faut que l'agent » : tournure impersonnelle autour d'un acteur pourtant nommé.
+- « 03/04/2026 » : 3 avril ou 4 mars ? Et « après le 3 avril » : le 3 avril est-il inclus ?
+- « tous les fichiers ne doivent pas être retraités » : aucun fichier, ou une partie seulement ?
+- « celui-ci » : l'agent ou le quota ?
+- « éventuels » : faux ami pour un lecteur qui pense en anglais.
+- « etc. » : l'agent ne peut pas deviner les autres fichiers à ignorer.
+- 39 mots, une seule phrase, plusieurs instructions.
+
+**Après :**
+> Le quota permet seulement 1 500 requêtes par jour. Pour cette raison, l'agent relance l'extraction seulement après le 3 avril 2026 (`2026-04-03`). L'agent ignore les doublons et les fichiers vides.
+>
+> À confirmer : « tous les fichiers ne doivent pas être retraités » veut-il dire « aucun fichier » ou « une partie des fichiers » ? Le 3 avril est-il inclus ? Quels autres fichiers l'agent doit-il ignorer (« etc. ») ?
+
+Trois passages de l'original ont plusieurs sens, et rien dans le texte ne permet de choisir. La réécriture ne choisit pas à la place de l'auteur : elle garde ce qu'elle peut écrire sans deviner, et pose la question dans une ligne `À confirmer :`. Choisir une lecture au hasard serait inventer un fait. C'est l'erreur que l'exemple B décrit.
+
+La date « 03/04/2026 » est lue comme le 3 avril, parce que le texte est en français. C'est une hypothèse raisonnable, mais la réécriture la rend visible en écrivant le mois en lettres et la date ISO.
+
 ## Comment lire ces exemples
 
 La partie 1 montre les règles sur lesquelles ce skill repose. La partie 2 montre leur transfert : la même discipline (un sens par mot, voix active, temps simples, une instruction par phrase, des conditions explicites au lieu de subordonnées cachées) rend plus sûrs les textes lus par une machine ou traduits, pas seulement les manuels d'avion.

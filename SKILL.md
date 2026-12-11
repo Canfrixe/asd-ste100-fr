@@ -2,7 +2,7 @@
 name: asd-ste100-fr
 description: "Utiliser quand un texte français doit être lu sans humain pour lever une ambiguïté (descriptions d'outils, messages d'erreur, consignes entre agents, prompts système, rapports d'état) et qu'une mauvaise lecture a un coût, ou quand un texte est dense, plein de précautions ou facile à mal lire. Déclencheurs : désambiguïser, réécriture STE100 en français, français technique simplifié, langage contrôlé, réécriture en français clair, réécrire pour qu'un agent ne puisse pas mal lire. Pas pour les textes créatifs ou marketing."
 metadata:
-  version: 0.4.1-fr.1
+  version: 0.4.1-fr.2
   upstream: https://github.com/danyuchn/asd-ste100-skill
 ---
 
@@ -64,7 +64,22 @@ Appliquez les règles structurelles avec assurance. Appliquez les règles lexica
 | Condition avant l'action | « Si le réseau est lent, augmentez le délai. » | « Augmentez le délai si le réseau est lent. » Le lecteur risque d'agir avant de lire la condition. |
 | Garder la modalité | « La requête a **peut-être** échoué. » reste « peut-être ». « Le délai **pourrait** venir du cache. » reste au conditionnel. | Transformer une précaution en fait (« La requête a échoué. ») ou inventer une certitude absente du texte source. |
 | Limites de paragraphe | Un sujet par paragraphe, 6 phrases au plus. | Les paragraphes qui mélangent plusieurs sujets. |
-| Listes pour les suites | Une liste numérotée ou à puces pour 3 étapes ou conditions ou plus. | Une suite d'étapes cachée dans une seule phrase. |
+| Listes pour les suites | Une liste numérotée ou à puces pour 3 étapes ou conditions ou plus. Pas de signe après un fragment, un point après une phrase. | Une suite d'étapes cachée dans une seule phrase. Un point-virgule à la fin de chaque élément. |
+
+### Règles structurelles propres au français
+
+Ces règles viennent de constructions françaises qu'un agent, un traducteur ou un lecteur non natif peut mal lire. Le fichier `references/specificites-francais.md` les détaille, avec la raison de chacune, des exemples et les mesures du linter.
+
+| Règle | À faire | À éviter |
+|---|---|---|
+| Négations sans piège | « L'outil lit **seulement** les PDF. » / « **Certains** fichiers ne sont pas copiés. » | « ne… que » (une restriction qui ressemble à une négation), le « ne » explétif (« avant que le job **ne** termine »), « Tous les fichiers ne sont pas copiés » (aucun, ou une partie ?), « ne… plus de 100 » |
+| Négation complète | « Ce n'est pas grave. » | « C'est pas grave. » |
+| Références explicites | Répétez le nom quand deux noms du même genre peuvent être repris : « Le client appelle le serveur. Le serveur répond. » | « Il », « elle », « celui-ci », « ce dernier » à plusieurs antécédents possibles. « En » et « y » dans une instruction. Une relative loin de son nom (« le fichier du serveur qui est corrompu »). |
+| Gérondif au bon sujet | « Cliquez sur **Valider**. L'application envoie le fichier. » | « En cliquant sur Valider, le fichier est envoyé. » (le fichier ne clique pas) |
+| Quantités et bornes explicites | « Supprimez **tous** les fichiers de `tmp/` de plus de 7 jours. » / « du 1er au 15 **inclus** » | « Supprimez des fichiers. » / « jusqu'au 15 » / « et/ou » / « etc. » dans une instruction |
+| Force de l'obligation explicite | Obligation : « doit » ou impératif. Recommandation : « nous recommandons de ». Permission : « peut ». Probabilité : « probablement ». | « Il faudrait vider le cache. » (ordre ou hypothèse ?) / « Il faut redémarrer. » (qui ?) / « Le cache doit être plein. » (obligation ou probabilité ?) |
+| Connecteurs à un seul sens | « pendant que », « mais », « parce que », « si » | « alors que », « tandis que » (temps ou opposition ?), « Comme » en tête de phrase (cause ou comparaison ?), « dans la mesure où », « sachant que » |
+| Formats lisibles par une machine | Dates ISO 8601 (`2026-12-11`) ou en lettres, fuseau horaire précisé, « 1 500 » et « 1,5 » dans la prose, valeurs exactes entre accents graves (`config/app.yaml`), libellés d'interface copiés tels quels (**Save**). | « 03/04/2026 », « 1.500 », une commande entre guillemets français (« make_install »), un libellé traduit que l'interface n'affiche pas, le point médian (« utilisateur·rice·s ») dans un texte lu par une machine |
 
 ### Règles lexicales : direction à suivre seulement
 
@@ -74,6 +89,7 @@ Appliquez les règles structurelles avec assurance. Appliquez les règles lexica
 | Une catégorie grammaticale par mot | « Appliquez un correctif. » (correctif = nom) | « Patchez. » | Un mot qui sert à la fois de nom et de verbe crée deux lectures. Préférez la forme la plus courante. Ne prétendez pas à une conformité. |
 | Un verbe, pas un nom (règle 3.7) | « Analysez le journal. » | « Procédez à l'analyse du journal. » / « Effectuez une analyse du journal. » La forme nominale allonge la phrase et cache qui agit. | La règle 3.7 demande d'utiliser un verbe **approuvé** pour une action. Préférer le verbe est toujours sûr. Savoir quel verbe est approuvé demande le dictionnaire. |
 | Termes du domaine | Gardez les noms et verbes techniques nécessaires (`webhook`, « déployer », « idempotent »), mais définissez-les une fois s'ils ne sont pas courants. STE autorise un glossaire de projet en plus de son dictionnaire. | Utiliser un jargon sans jamais le définir. | La permission du glossaire est une vraie règle STE, mais le dictionnaire de base qu'il complète est absent. |
+| Pas de faux amis | « peut-être », « bibliothèque », « cohérent », « numérique », « se rendre compte que » | « éventuellement », « librairie », « consistant », « digital », « réaliser que » : un lecteur ou un modèle qui pense en anglais lit *eventually*, *library*, *consistent*… | La liste du linter est courte. La bonne traduction dépend du sens voulu. |
 | Un seul registre | Choisissez une forme pour les instructions et gardez-la : l'impératif avec « vous » (« Vérifiez ») ou l'infinitif (« Vérifier »). | Mélanger « Vérifiez », « Vérifier » et « Tu vérifies » dans le même document. | Règle propre au français : l'anglais n'a qu'une forme d'impératif. |
 
 ### Temps simples : adaptés au français
@@ -96,7 +112,7 @@ Il évite :
 
 ## Liste de contrôle rapide
 
-Ces huit habitudes expliquent l'essentiel de ce qui rend un texte produit par une machine difficile à lire. Chacune est mécanique : vous pouvez montrer le mot ou le signe exact qui enfreint la règle. Cherchez-les toutes avant de réécrire.
+Ces douze habitudes expliquent l'essentiel de ce qui rend un texte produit par une machine difficile à lire. Chacune est mécanique : vous pouvez montrer le mot ou le signe exact qui enfreint la règle. Cherchez-les toutes avant de réécrire.
 
 1. **Rotation de synonymes** : la même chose porte plusieurs noms dans un document (« l'utilisateur », « le client », « l'usager »). Le lecteur ne sait pas s'il s'agit d'une ou de trois choses. Correction : choisissez un nom et gardez-le.
 2. **Précautions empilées** : les auxiliaires et les nuances s'accumulent jusqu'à ne plus rien affirmer (« il est important de noter que cela pourrait potentiellement contribuer à améliorer »). Correction : énoncez l'affirmation, ou supprimez-la.
@@ -106,12 +122,16 @@ Ces huit habitudes expliquent l'essentiel de ce qui rend un texte produit par un
 6. **Locutions verbales floues** : mettre en place, mettre en œuvre, faire appel à, revenir vers, se pencher sur. Correction : un verbe simple (installer, appliquer, utiliser, répondre, étudier).
 7. **Remplissage** : des expressions longues qui n'ajoutent aucun fait (« afin de », « dans le cas où », « au niveau de », « il convient de noter que »). Correction : la forme courte (« pour », « si ») ou rien.
 8. **Anglicismes de sens** : impacter, adresser un problème, faire sens, être en charge de. Correction : modifier ou toucher, traiter, avoir du sens, être responsable de.
+9. **Négations trompeuses** : « ne… que », « ne » explétif, « tous… ne… pas ». Correction : « seulement », supprimer le « ne », « aucun » ou « certains… ne… pas ».
+10. **Références floues** : « il », « celui-ci », « ce dernier », « en », « y » avec plusieurs antécédents possibles. Correction : répéter le nom.
+11. **Consignes sans acteur ni force** : « il faut », « il faudrait », « on », « pourriez-vous ». Correction : l'impératif, ou « doit », « nous recommandons de », « peut », selon la force voulue.
+12. **Formats ambigus** : « 03/04/2026 », « 1.500 », une commande entre « ». Correction : ISO 8601, « 1 500 » ou « 1,5 », accents graves.
 
 ## Méthode
 
 1. Choisissez le mode (Strict ou Souple). Annoncez-le seulement si l'utilisateur a demandé le tableau des règles (voir Format de sortie).
 2. Lisez le texte une fois pour en comprendre le sens. Ne commencez pas à réécrire avant de savoir ce qu'il doit encore dire après.
-3. Parcourez-le phrase par phrase. Repérez chaque infraction aux tableaux des règles et chaque habitude de la liste de contrôle. En mode Souple, repérez les règles lexicales mais ne les appliquez pas. Ce choix se fait à la réécriture. Le linter n'a pas de mode Souple : la rotation de synonymes reste une infraction bloquante. Ajoutez `--disable rotation-synonymes` pour la retirer. Pour une première passe mécanique sur les règles structurelles, lancez `scripts/ste-lint-fr.py` (entrée standard ou fichiers, `--json` pour une sortie structurée). Il vérifie le point-virgule, la longueur des phrases, les locutions verbales floues, les anglicismes, le remplissage, les tournures nominales, les adjectifs marketing, la rotation de synonymes, les conjonctions pendantes en fin d'élément de liste, la voix passive et les temps composés. Par conception, il ne signale jamais les précautions ni la modalité. `--baseline N` tolère N infractions bloquantes (pour adopter l'outil sur une documentation existante). `--disable regle1,regle2` désactive des règles nommées.
+3. Parcourez-le phrase par phrase. Repérez chaque infraction aux tableaux des règles et chaque habitude de la liste de contrôle. En mode Souple, repérez les règles lexicales mais ne les appliquez pas. Ce choix se fait à la réécriture. Le linter n'a pas de mode Souple : la rotation de synonymes reste une infraction bloquante. Ajoutez `--disable rotation-synonymes` pour la retirer. Pour une première passe mécanique sur les règles structurelles, lancez `scripts/ste-lint-fr.py` (entrée standard ou fichiers, `--json` pour une sortie structurée). Il vérifie le point-virgule, la longueur des phrases, les locutions verbales floues, les anglicismes, le remplissage, les tournures nominales, les adjectifs marketing, la rotation de synonymes (verbes, et noms écrits en français ou en anglais), les conjonctions pendantes en fin d'élément de liste, la voix passive et les temps composés. Il vérifie aussi les règles propres au français : « ne… que », « ne » explétif, portée de la négation, négation incomplète, « et/ou », énumérations ouvertes, formats de nombres et de dates, valeurs littérales entre « », faux amis, conditionnel de politesse, tournures impersonnelles, pronoms démonstratifs, connecteurs à deux sens et point médian. Les règles qui demandent de comprendre la phrase (pronoms personnels, relatives, gérondif, quantités, force de l'obligation) restent à faire à la réécriture. Par conception, il ne signale jamais les précautions ni la modalité. `--baseline N` tolère N infractions bloquantes (pour adopter l'outil sur une documentation existante). `--disable regle1,regle2` désactive des règles nommées.
 4. Réécrivez chaque phrase repérée pour corriger l'infraction tout en gardant exactement le sens d'origine. Si une réécriture fait perdre une précision nécessaire (une condition de sécurité, une limite de portée, un nombre), gardez la forme longue et signalez-la au lieu de simplifier en silence.
    - **Vérifiez la modalité avant de valider une réécriture.** Les précautions (« peut », « pourrait », « parfois », « risque de », « peut-être », le conditionnel) portent la confiance de l'auteur, et la confiance fait partie du contenu. Une phrase plus courte qui transforme une précaution en fait n'est pas une simplification : c'est une autre affirmation. C'est l'erreur la plus fréquente d'une réécriture STE bien intentionnée, car une limite de longueur pousse justement à couper les précautions.
    - N'ajoutez jamais un fait absent du texte source. Une réécriture qui se lit mieux parce qu'elle ajoute une cause, une fréquence ou un mécanisme n'est plus une réécriture.
@@ -123,7 +143,10 @@ Ces huit habitudes expliquent l'essentiel de ce qui rend un texte produit par un
 
 **Par défaut : le texte réécrit, et rien d'autre.** La plupart des utilisateurs veulent un résultat à coller directement dans une description d'outil, un message d'erreur ou un prompt. Rendez le texte simplifié seul. N'ajoutez pas de préambule sur ce skill, d'annonce de mode, de nombre d'infractions, de résumé des changements, de tableau des règles ni de proposition finale d'explication.
 
-Un seul ajout est permis : si l'étape 4 a gardé volontairement une forme longue, ajoutez une ligne après le texte, qui commence par `Conservé tel quel :`, avec la formulation gardée et la précision qui aurait été perdue. Omettez la ligne s'il n'y a rien à signaler.
+Deux ajouts sont permis, après le texte, et seulement s'il y a quelque chose à signaler :
+
+- `Conservé tel quel :` si l'étape 4 a gardé volontairement une forme longue. Donnez la formulation gardée et la précision qui aurait été perdue.
+- `À confirmer :` si l'original a un passage à plusieurs sens et que rien dans le texte ne permet de choisir (par exemple « tous les fichiers ne sont pas copiés », une borne « jusqu'au 15 » ou un « etc. »). Citez le passage et posez la question. Ne choisissez jamais une lecture à la place de l'auteur : ce serait inventer un fait. Voir l'exemple E de `examples/avant-apres.md`.
 
 **Sur demande : le tableau des règles.** Quand l'utilisateur demande à voir le raisonnement (« montre le diff », « quelles règles sont enfreintes », « explique les changements », « avant/après »), rendez ce tableau à la place :
 
@@ -145,6 +168,7 @@ Après le tableau, ajoutez une ligne sur ce que vous avez volontairement **gard�
 - Rendre seulement le texte réécrit par défaut, et nommer les règles appliquées quand l'utilisateur le demande.
 - Garder chaque fait, chaque condition et chaque limite de portée du texte d'origine.
 - Garder la force de chaque précaution, et n'ajouter aucune affirmation absente du texte source.
+- Signaler dans une ligne `À confirmer :` chaque passage à plusieurs sens qu'il ne peut pas lever sans deviner.
 - Proposer une entrée de glossaire d'une ligne pour les termes du domaine à garder.
 - Respecter la typographie française (guillemets « », espaces insécables avant « : ! ? »).
 
@@ -169,9 +193,13 @@ Ces règles diffèrent du skill anglais d'origine, parce que la grammaire franç
 | Voix passive | Voix passive, plus « on » et la forme pronominale passive (« le fichier se supprime »). | Ces deux formes cachent aussi l'acteur. |
 | Précautions (« may », « might ») | Précautions (« peut », « pourrait », « peut-être ») et conditionnel. | Le conditionnel français porte souvent l'incertitude. |
 | (pas d'équivalent) | Condition avant l'action, un seul registre, remplissage. | Habitudes fréquentes de la rédaction technique et administrative française. |
+| Ligne `Conservé tel quel :` seulement | Ajout d'une ligne `À confirmer :`. | Plusieurs règles françaises (portée de la négation, bornes, énumérations ouvertes) révèlent des passages que seul l'auteur peut trancher. |
+| (pas d'équivalent) | Négations sans piège, références explicites, gérondif au bon sujet, quantités et bornes explicites, force de l'obligation, connecteurs à un seul sens, faux amis, formats lisibles par une machine. | Constructions françaises dont la forme ne fixe pas le sens. Voir `references/specificites-francais.md`. |
+| Limites de 20 et 25 mots | Inchangées. | Mesure sur les exemples : un texte français compte environ 10 % de mots en plus, et les phrases réécrites restent sous les limites. |
 
 ## Ressources
 
 - **`references/regles-redaction.md`** : résumé détaillé des 9 sections de règles et de la structure du dictionnaire, avec les sources officielles et secondaires.
+- **`references/specificites-francais.md`** : spécification des règles propres au français (problème, règle, exemples, couverture du linter), avec les mesures sur un corpus de 100 000 mots.
 - **`examples/avant-apres.md`** : exemples commentés, avec des illustrations des règles et des exemples de sorties d'agents.
 - **`scripts/ste-lint-fr.py`** : linter déterministe pour les règles structurelles en français, sans dépendance externe (bibliothèque standard Python seulement). Il renvoie le code 1 quand les infractions bloquantes dépassent `--baseline` (0 par défaut). Les infractions indicatives (voix passive, temps composés) ne font jamais échouer le contrôle. `--disable` désactive des règles nommées. Il ne signale jamais les précautions ni la modalité : c'est du contenu, pas du style. `--selftest` vérifie que « a peut-être échoué » et « aurait échoué » ne déclenchent aucune alerte.

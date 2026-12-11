@@ -46,9 +46,11 @@ Demandez le raisonnement (« montre le diff », « quelles règles sont enfreint
 | *Noun clusters* de 3 mots au plus | Groupes nominaux de 3 noms au plus, comptés à travers « de », « du », « des ». |
 | Voix passive | Voix passive, plus « on » et la forme pronominale passive. |
 | — | Règles ajoutées : condition avant l'action, un seul registre pour les instructions, remplissage (« afin de », « au niveau de »). |
+| — | Règles propres au français : négations trompeuses (« ne… que », « ne » explétif, « tous… ne… pas »), références floues (« il », « celui-ci »), gérondif, quantités et bornes, force de l'obligation (« il faut », « il faudrait »), connecteurs à deux sens (« alors que »), faux amis, formats (dates, nombres, valeurs littérales). |
+| Ligne `Conservé tel quel :` | Plus une ligne `À confirmer :` pour les passages que seul l'auteur peut trancher. |
 | `scripts/ste-lint.py` (anglais) | `scripts/ste-lint-fr.py` (français, réécrit). |
 
-Le détail est dans [`SKILL.md`](SKILL.md), section « Adaptations au français », et dans [`references/regles-redaction.md`](references/regles-redaction.md).
+Le détail est dans [`SKILL.md`](SKILL.md), section « Adaptations au français ». La spécification complète des règles propres au français, avec la raison de chaque règle, des exemples et les mesures du linter sur 100 000 mots de documentation technique, est dans [`references/specificites-francais.md`](references/specificites-francais.md).
 
 ## Le linter
 
@@ -68,6 +70,20 @@ Le détail est dans [`SKILL.md`](SKILL.md), section « Adaptations au français 
 | `voix-passive` | indicatif | « Le fichier est supprimé. » |
 | `on-impersonnel` | indicatif | « On redémarre le service. » |
 | `temps-compose` | indicatif | « Le job avait terminé. », « Le job aura terminé. » |
+| `restriction-ne-que` | bloquant | « L'outil ne lit que les PDF. » (restriction, pas négation) |
+| `portee-negation` | bloquant | « Tous les fichiers ne sont pas copiés. », « ne contient plus de 100 entrées » |
+| `negation-incomplete` | bloquant | « C'est pas grave. » |
+| `et-ou` | bloquant | « un e-mail et/ou un SMS » |
+| `ne-expletif` | indicatif | « avant que le job ne termine » |
+| `pronom-ambigu` | indicatif | « celui-ci », « ce dernier » |
+| `tournure-impersonnelle` | indicatif | « Il faut redémarrer. » |
+| `conditionnel-politesse` | indicatif | « Il faudrait vider le cache. », « Pourriez-vous… » |
+| `connecteur-ambigu` | indicatif | « alors que », « Comme » en tête de phrase |
+| `enumeration-ouverte` | indicatif | « etc. » |
+| `faux-ami` | indicatif | « éventuellement », « librairie » |
+| `format-ambigu` | indicatif | « 1.500 », « 03/04/2026 » |
+| `valeur-litterale` | indicatif | « config/app.yaml » entre guillemets français au lieu d'accents graves |
+| `point-median` | indicatif | « utilisateur·rice·s » |
 
 Utilisation :
 
@@ -86,7 +102,7 @@ Ce que le linter **ne fait pas** :
 
 - Il ne signale jamais les précautions ni la modalité (« peut », « pourrait », « peut-être », conditionnel).
 - Il ne compare pas un original et une réécriture, et il ne prouve pas que le sens est gardé.
-- Il ne compte pas la longueur des groupes nominaux et ne vérifie pas l'ordre condition/action : ces règles demandent une analyse grammaticale.
+- Il ne compte pas la longueur des groupes nominaux et ne vérifie pas l'ordre condition/action, les pronoms personnels, les relatives, le gérondif ni la force de l'obligation : ces règles demandent une analyse grammaticale.
 - Il ne connaît que les locutions et les anglicismes de sa liste.
 - La détection de la voix passive est une heuristique : un participe employé comme adjectif (« le service est désactivé ») peut la déclencher. C'est pourquoi elle est seulement indicative.
 

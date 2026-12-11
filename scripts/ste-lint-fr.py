@@ -4,11 +4,18 @@
 Adaptation française de scripts/ste-lint.py du dépôt
 https://github.com/danyuchn/asd-ste100-skill (licence MIT).
 
-Il vérifie : point-virgule, locutions verbales floues, anglicismes de sens,
-remplissage, tournures nominales, adjectifs marketing, longueur des phrases,
-rotation de synonymes, conjonctions pendantes en fin d'élément de liste
-(règles bloquantes), voix passive, « on » impersonnel et temps composés
-(règles indicatives).
+Règles bloquantes : point-virgule, locutions verbales floues, anglicismes de
+sens, remplissage, tournures nominales, adjectifs marketing, longueur des
+phrases, rotation de synonymes, conjonctions pendantes en fin d'élément de
+liste, « ne… que », portée de la négation, négation incomplète, « et/ou ».
+
+Règles indicatives : voix passive, « on » impersonnel, temps composés,
+« ne » explétif, pronoms démonstratifs, tournures impersonnelles, conditionnel
+de politesse, connecteurs à deux sens, énumérations ouvertes, faux amis,
+formats de nombres et de dates, valeurs littérales entre « », point médian.
+
+Les règles propres au français sont décrites et mesurées dans
+references/specificites-francais.md.
 
 Il ne signale jamais les précautions ni la modalité (peut, pourrait,
 peut-être, conditionnel) : la confiance de l'auteur fait partie du contenu.
@@ -46,7 +53,8 @@ def _w(pattern):
 
 # --- Formes verbales utiles -------------------------------------------------
 
-METTRE = r"(?:mett\w*|met|mets|mis|mise|mises)"
+# « mise » et « mises » sont exclus : « la mise en œuvre » est un nom, pas une locution verbale.
+METTRE = r"(?:mett\w*|met|mets|mis)"
 FAIRE = r"(?:fai\w*|fera\w*|ferai\w*|feron\w*|ferez|fasse\w*|font|fit)"
 ETRE = (r"(?:est|sont|était|étaient|été|être|sera|seront|serait|seraient"
         r"|soit|soient|fut|furent|étant)")
@@ -72,7 +80,7 @@ PP_ANY = r"(?:" + PP_REGULAR + r"|(?:" + IRREGULAR_PP + r"|été|eu|pu|su|dû|bu
 # Verbes conjugués avec « être » au passé composé : leur participe n'est pas un passif.
 _MOVEMENT_BASES = (
     "arrivé allé venu parti entré sorti monté descendu né mort resté tombé retourné devenu"
-    " revenu passé décédé apparu intervenu parvenu survenu rentré reparti redevenu ressorti"
+    " revenu décédé apparu intervenu parvenu survenu rentré reparti redevenu ressorti"
     " remonté redescendu retombé censé"
 ).split()
 MOVEMENT_FORMS = {b + suffix for b in _MOVEMENT_BASES for suffix in ("", "e", "s", "es")}
@@ -82,8 +90,16 @@ NOUN_ACTION = LETTER + r"+(?:tion|sion|ment|age|ure|ance|ence|yse|ise)s?"
 NOUN_ACTION_STRICT = LETTER + r"+(?:tion|sion|yse|ment)s?"
 DETERMINER = r"(?:la\s+|l'\s*|une\s+|un\s+|le\s+|les\s+|des\s+)"
 
+NEGATION_WORDS = r"(?:pas|plus|jamais|rien|personne|aucun|aucune|guère|point|ni|nul|nulle)"
+
+
+def _has_negation(text):
+    return bool(re.search(_w(NEGATION_WORDS), text or "", re.I))
+
+
 # --- Règles par expression régulière ------------------------------------------
-# (identifiant, niveau, motif, message)
+# (identifiant, niveau, motif, message[, filtre]) : le filtre reçoit la correspondance
+# et rend False pour l'ignorer.
 
 RULES = [
     ("point-virgule", BLOQUANT, re.compile(r";"),
@@ -218,6 +234,150 @@ RULES = [
      re.compile(_w(r"(?:eus|eut|eûmes|eûtes|eurent)\s+" + PP_ANY
                    + r"|fut|furent|firent|devint|devinrent"), re.I),
      "Passé simple ou passé antérieur. Utilisez le passé composé."),
+    # --- Règles propres au français (voir references/specificites-francais.md) ---
+
+    # « ne… que » est une restriction, pas une négation.
+    ("restriction-ne-que", BLOQUANT,
+     re.compile(NOT_WORD_BEFORE + r"(?:ne\s+|n')(?P<mid>(?:[^\s.;:!?,«»()]+\s*){1,5}?)"
+                r"(?<=\s|')qu(?:e" + NOT_WORD_AFTER + r"|')", re.I),
+     "« ne… que » est une restriction, pas une négation. Un agent ou un traducteur peut le lire "
+     "comme une négation. Écrivez « seulement ».",
+     lambda m: not _has_negation(m.group("mid")) and not m.group("mid").lower().startswith("importe")),
+
+    ("ne-expletif", INDICATIF,
+     re.compile(r"(?:avant|à\s+moins|de\s+peur|de\s+crainte)\s+qu(?:e\s+|')(?:[^\s.;:!?,]+\s+){0,5}?"
+                r"(?:ne\s+|n')(?P<after>[^\s.;:!?,]+(?:\s+[^\s.;:!?,]+){0,2})", re.I),
+     "« ne » explétif : il ressemble à une négation mais n'en est pas une. Supprimez-le, ou "
+     "réécrivez sans subordonnée (« avant la fin du job »).",
+     lambda m: not _has_negation(m.group("after")) and not m.group("after").lower().startswith("importe")),
+    ("ne-expletif", INDICATIF,
+     re.compile(r"(?<!à )(?<!À )" + _w(r"(?:plus|moins|mieux|pire|autrement)") + r"\s+(?:[^\s.;:!?,]+\s+){0,4}?"
+                r"qu(?:e\s+|')(?:[^\s.;:!?,]+\s+){0,3}?(?:ne\s+|n')(?P<after>[^\s.;:!?,]+(?:\s+[^\s.;:!?,]+){0,2})",
+                re.I),
+     "« ne » explétif dans une comparaison : il ressemble à une négation mais n'en est pas une. "
+     "Supprimez-le ou donnez la valeur comparée.",
+     lambda m: not _has_negation(m.group("after")) and not m.group("after").lower().startswith("importe")),
+
+    # « Tous les fichiers ne sont pas copiés » : aucun, ou seulement une partie ?
+    ("portee-negation", BLOQUANT,
+     re.compile(_w(r"(?:tous|toutes)\s+(?:les|ces|vos|nos|ses|leurs|mes|tes)") +
+                r"(?P<mid>(?:\s+[^\s.;:!?,]+){1,4}?)\s+(?:ne\s+|n')(?:[^\s.;:!?,]+\s+){0,2}?pas" + NOT_WORD_AFTER
+                + "|" + _w(r"(?:tous|toutes|tout)") + r"(?P<mid2>)\s+(?:ne\s+|n')(?:[^\s.;:!?,]+\s+){0,2}?pas"
+                + NOT_WORD_AFTER, re.I),
+     "Portée de la négation ambiguë : « tous… ne… pas » peut vouloir dire « aucun » ou « une partie "
+     "seulement ». Écrivez « aucun » ou « certains… ne… pas ».",
+     lambda m: not re.search(_w(r"qui|que|qu'|dont|où|mais|et|ou"), (m.group("mid") or ""), re.I)
+     and not re.search(r"(?:ne\s+|n')\S*ant" + NOT_WORD_AFTER, m.group(0), re.I)),
+    ("portee-negation", BLOQUANT,
+     re.compile(NOT_WORD_BEFORE + r"(?:ne\s+|n')(?:[^\s.;:!?,]+\s+){1,3}?plus\s+de\s+\d", re.I),
+     "« ne… plus de » suivi d'un nombre : « plus » peut vouloir dire « davantage » ou « ne… plus ». "
+     "Écrivez « au plus N », « moins de N » ou « ne… plus » sans nombre.",
+     None),
+
+    ("negation-incomplete", BLOQUANT,
+     re.compile(_w(r"c'(?:est|était)\s+pas") + "|" + r"(?<!n')(?<!n' )" + _w(r"y\s*'?\s*a\s+pas")
+                + "|" + r"(?<!ne )" + _w(r"faut\s+pas"), re.I),
+     "Négation sans « ne ». Écrivez la négation complète (« ce n'est pas », « il n'y a pas »).",
+     None),
+
+    ("et-ou", BLOQUANT, re.compile(_w(r"et\s*/\s*ou|ou\s*/\s*et"), re.I),
+     "« et/ou » est ambigu. Écrivez « A, B ou les deux », ou choisissez « et » ou « ou ».",
+     None),
+
+    ("enumeration-ouverte", INDICATIF,
+     re.compile(_w(r"etc") + r"\.?|,\s*(?:…|\.\.\.)(?!\S)", re.I),
+     "Énumération ouverte : un agent ne peut pas deviner la suite. Donnez la liste complète ou la règle "
+     "qui définit l'ensemble.",
+     None),
+
+    ("format-ambigu", INDICATIF,
+     re.compile(r"(?<![\w.,])[1-9]\d{0,2}(?:[.,]\d{3})+(?!\d)(?![.,]\d)"),
+     "Séparateur ambigu : « 1.500 » ou « 1,500 » peut vouloir dire 1500 ou 1,5. Écrivez « 1 500 » ou "
+     "« 1,5 », ou le format attendu par le programme.",
+     None),
+    ("format-ambigu", INDICATIF,
+     re.compile(r"(?<![\w/])\d{1,2}/\d{1,2}/\d{2,4}(?![\w/])"),
+     "Date ambiguë (jour/mois ou mois/jour ?). Écrivez la date au format ISO 8601 (2026-12-11) "
+     "ou en toutes lettres.",
+     None),
+
+    ("valeur-litterale", INDICATIF,
+     re.compile(r"«\s*(?P<val>[^\s«»]+)\s*»"),
+     "Valeur littérale entre guillemets français : les espaces insécables autour peuvent être "
+     "copiées avec la valeur. Mettez les identifiants, chemins et commandes entre accents graves (`…`).",
+     lambda m: bool(re.search(r"[_/=<>{}\[\]\\]|\w\.\w|^--?\w|[a-z][A-Z]|\(\)$", m.group("val")))),
+
+    ("faux-ami", INDICATIF, re.compile(_w(r"éventuel(?:le)?s?|éventuellement"), re.I),
+     "Faux ami (« éventuel » = possible, pas « final »). Écrivez « possible », « si nécessaire » ou "
+     "« peut-être » si le texte sera traduit ou lu par un non-francophone.",
+     None),
+    ("faux-ami", INDICATIF, re.compile(_w(r"définitivement"), re.I),
+     "Faux ami (« définitivement » = pour toujours, pas « certainement »). Écrivez le sens voulu.",
+     None),
+    ("faux-ami", INDICATIF, re.compile(_w(r"librairies?"), re.I),
+     "Faux ami (« library » = bibliothèque). Écrivez « bibliothèque ».",
+     None),
+    ("faux-ami", INDICATIF, re.compile(_w(r"consistante?s?|versatiles?|digitale?s?|digitaux"), re.I),
+     "Faux ami. « consistant » = épais ou solide, « versatile » = changeant, « digital » = des doigts. "
+     "Écrivez « cohérent », « polyvalent » ou « numérique ».",
+     None),
+    ("faux-ami", INDICATIF,
+     re.compile(_w(r"réalis\w*\s+qu(?:e|')") + "|" + _w(r"initi(?:er|e|es|ent|é|ée|és|ées|ons|ez|ant)"),
+                re.I),
+     "Anglicisme de sens : « réaliser que » = « se rendre compte que », « initier » = « lancer » ou "
+     "« démarrer ».",
+     None),
+
+    ("conditionnel-politesse", INDICATIF,
+     re.compile(_w(r"pourriez-vous|pourrais-tu|voudriez-vous|voudrais-tu|auriez-vous|il\s+faudrait"
+                   r"|il\s+serait\s+(?:bon|préférable|souhaitable|utile|judicieux|bien|mieux)\s+(?:de|d'|que|qu')"),
+                re.I),
+     "Conditionnel : ordre poli, recommandation ou hypothèse ? Un agent ne peut pas trancher. "
+     "Écrivez l'impératif pour un ordre, « nous recommandons de » pour une recommandation. Gardez "
+     "le conditionnel s'il exprime une hypothèse ou une incertitude.",
+     None),
+
+    ("tournure-impersonnelle", INDICATIF,
+     re.compile(_w(r"il\s+(?:faut|fallait|faudra)"
+                   r"|il\s+est\s+(?:nécessaire|obligatoire|recommandé|conseillé|indispensable|préférable"
+                   r"|interdit|déconseillé|souhaitable)\s+(?:de|d'|que|qu')"
+                   r"|il\s+est\s+(?:possible|impossible)\s+(?:de|d')"), re.I),
+     "Tournure impersonnelle : le texte ne dit pas qui doit agir. Nommez l'acteur (« vous devez », "
+     "« l'appelant doit ») et gardez la force de l'obligation.",
+     None),
+
+    ("pronom-ambigu", INDICATIF,
+     re.compile("(?:" + _w(r"celui-ci|celle-ci|ceux-ci|celles-ci|celui-là|celle-là|ceux-là|celles-là")
+                + "|" + _w(r"(?:ce|cette|ces)\s+derni(?:er|ère|ers|ères)")
+                + r"(?=\s*[,.;:)]|\s+(?:ne|n'|est|sont|a|ont|peut|peuvent|doit|doivent|sera|seront|était"
+                  r"|contient|renvoie|retourne|utilise|permet|lève|fait|répond|appelle|reçoit|crée|lit|écrit"
+                  r"|envoie|gère|prend|met|devient|reste|correspond|dépend|possède|hérite|définit|accepte"
+                  r"|affiche|ajoute|supprime|se|s'|y|en|le|la|les|lui|leur)"
+                + NOT_WORD_AFTER + "))" + r"(?!\s*:)", re.I),
+     "Pronom à antécédent incertain : le lecteur doit deviner le nom repris. Répétez le nom.",
+     None),
+
+    ("connecteur-ambigu", INDICATIF, re.compile(_w(r"alors\s+que|tandis\s+que"), re.I),
+     "« alors que » et « tandis que » peuvent marquer le temps (« pendant que ») ou une opposition "
+     "(« mais »). Écrivez celui que vous voulez dire.",
+     None),
+    ("connecteur-ambigu", INDICATIF, re.compile(_w(r"dans\s+la\s+mesure\s+où|sachant\s+que"), re.I),
+     "Connecteur flou : cause, condition ou concession ? Écrivez « parce que », « si » ou « mais ».",
+     None),
+    ("connecteur-ambigu", INDICATIF,
+     re.compile(r"(?:^\s*|(?<=[.!?]\s))Comme\s+(?:il|elle|ils|elles|on|nous|vous|le|la|les|l'|ce|cet|cette|ces)"
+                + NOT_WORD_AFTER),
+     "« Comme » en tête de phrase peut marquer une cause ou une comparaison. Pour une cause, écrivez "
+     "« Parce que ».",
+     None),
+
+    ("point-median", INDICATIF,
+     re.compile(r"(?<=[^\W\d_])[·⋅](?=[^\W\d_])"
+                r"|(?<=[a-zàâçéèêëîïôûùüÿœ])\.(?:e|[eè]re|ice|rice|trice|euse|ne|le|se|te)(?:\.s)?" + NOT_WORD_AFTER),
+     "Point médian ou abréviation à points : le mot est coupé pour la recherche de texte, les "
+     "tokeniseurs et les lecteurs d'écran. Dans un texte lu par une machine, écrivez les formes "
+     "complètes ou un terme épicène.",
+     None),
 ]
 
 # Un mot, un sens : verbes souvent alternés pour la même action.
@@ -252,16 +412,13 @@ SYNONYM_GROUPS = [
      ("retirer", _er("retir"))),
     (("démarrer", _er("démarr")),
      ("lancer", _er("lanc", exclude=("lance",),
-                    extra=("lance", "lançons", "lançant", "lançait", "lançaient"))),
-     ("commencer", _er("commenc", extra=("commençons", "commençant", "commençait", "commençaient")))),
+                    extra=("lance", "lançons", "lançant", "lançait", "lançaient")))),
     (("arrêter", _er("arrêt", exclude=("arrêt",))),
      ("stopper", _er("stopp")),
      ("interrompre", {"interrompre", "interromps", "interrompt", "interrompons", "interrompez",
                       "interrompent", "interrompu", "interrompue", "interrompus", "interrompues",
                       "interrompant", "interrompra", "interromprai", "interrompront",
                       "interrompait", "interrompaient"})),
-    (("afficher", _er("affich", exclude=("affiche", "affiches"))),
-     ("montrer", _er("montr"))),
     (("utiliser", _er("utilis")),
      ("employer", {"employer", "emploie", "emploies", "emploient", "employons", "employez",
                    "employant", "emploiera", "emploieront", "employait", "employaient"}),
@@ -279,7 +436,18 @@ SYNONYM_GROUPS = [
                   "obtiendront", "obtenait", "obtenaient"}),
      ("récupérer", _accent_er("récupèr", "récupér"))),
     (("modifier", _er("modifi")),
-     ("changer", _er("chang", extra=("changeons", "changeant", "changeait", "changeaient")))),
+     ("changer", _er("chang", extra=("changeons", "changeant", "changeait", "changeaient")))),    # Noms : le même objet nommé en français et en anglais, ou par deux mots français.
+    (("dépôt", {"dépôt", "dépôts"}),
+     ("repo", {"repo", "repository", "repositories"})),  # « repos » exclu : « au repos »
+    (("bibliothèque", {"bibliothèque", "bibliothèques"}),
+     ("librairie", {"librairie", "librairies"}),
+     ("lib", {"lib", "libs"})),
+    (("courriel", {"courriel", "courriels"}),
+     ("e-mail", {"e-mail", "e-mails", "email", "emails", "mail", "mails", "mél"})),
+    (("répertoire", {"répertoire", "répertoires"}),
+     ("dossier", {"dossier", "dossiers"})),
+    (("utilisateur", {"utilisateur", "utilisateurs", "utilisatrice", "utilisatrices"}),
+     ("usager", {"usager", "usagers"})),
 ]
 
 WORD_RE = re.compile(LETTER + r"(?:[^\W_]|-(?=[^\W_]))*")
@@ -532,11 +700,20 @@ def lint(text, filename="<stdin>"):
 
         words_total += _count_words(masked)
 
-        for rule_id, level, pattern, message in RULES:
+        for rule in RULES:
+            rule_id, level, pattern, message = rule[:4]
+            keep = rule[4] if len(rule) > 4 else None
             for m in pattern.finditer(masked):
+                if keep is not None and not keep(m):
+                    continue
+                text = message
+                if rule_id == "point-virgule" and block is not None and block.kind == "item" \
+                        and not masked[m.end():].strip():
+                    text = ("Point-virgule en fin d'élément de liste. Ne mettez aucun signe après "
+                               "un fragment, et un point après une phrase complète.")
                 findings.append({"file": filename, "line": lineno, "col": m.start() + 1,
                                  "rule": rule_id, "level": level,
-                                 "match": lines[index][m.start():m.end()], "message": message})
+                                 "match": lines[index][m.start():m.end()], "message": text})
         for m in WORD_RE.finditer(masked):
             key = SYNONYM_INDEX.get(m.group().lower())
             if key and key not in seen_synonyms:
@@ -554,8 +731,8 @@ def lint(text, filename="<stdin>"):
             for (lineno, col, match), base in present[1:]:
                 findings.append({"file": filename, "line": lineno, "col": col,
                                  "rule": "rotation-synonymes", "level": BLOQUANT, "match": match,
-                                 "message": f"« {base} » et « {first_base} » nomment la même action. "
-                                            "Choisissez un verbe et gardez-le partout."})
+                                 "message": f"« {base} » et « {first_base} » nomment la même chose. "
+                                            "Choisissez un mot et gardez-le partout."})
 
     findings.sort(key=lambda f: (f["line"], f["col"], f["rule"]))
     return findings, words_total
@@ -679,6 +856,91 @@ def selftest():
     # Une citation qui suit une ligne de texte commence un nouveau bloc.
     quoted = "**Avant :**\n> " + " ".join(["mot"] * 25) + "."
     assert "phrase-longue" not in _rules(quoted), lint(quoted)[0]
+
+    # --- Règles propres au français ---
+    def only(text, rule):
+        return [f["rule"] for f in lint(text)[0] if f["rule"] == rule]
+
+    # « ne… que » : restriction.
+    assert only("L'outil ne lit que les PDF.", "restriction-ne-que")
+    assert only("Il n'y a qu'un seul serveur.", "restriction-ne-que")
+    assert only("La méthode ne s'applique qu'aux listes.", "restriction-ne-que")
+    assert not only("N'oubliez pas que le cache expire.", "restriction-ne-que")
+    assert not only("Le job ne lit plus que les CSV.", "restriction-ne-que")
+    assert not only("Choisissez n'importe quelle valeur que le schéma accepte.", "restriction-ne-que")
+
+    # « ne » explétif, mais pas une vraie négation.
+    assert only("Attendez avant que le job ne termine.", "ne-expletif")
+    assert only("Le calcul est plus long qu'on ne le pense.", "ne-expletif")
+    assert not only("Attendez avant que le job ne termine pas.", "ne-expletif")
+    assert not only("C'est plus rapide que n'importe quelle regex.", "ne-expletif")
+    assert len(only("Relancez, à moins que vous n'utilisiez un cache.", "ne-expletif")) == 1
+
+    # Portée de la négation.
+    assert only("Tous les fichiers ne sont pas copiés.", "portee-negation")
+    assert only("Tout n'est pas sauvegardé.", "portee-negation")
+    assert only("Le cache ne contient plus de 100 entrées.", "portee-negation")
+    assert not only("Tous les fichiers qui ne sont pas lus restent.", "portee-negation")
+    assert not only("Aucun fichier n'est copié.", "portee-negation")
+    assert not only("Tous les noms ne commençant pas par _ sont importés.", "portee-negation")
+    assert not only("Vrai pour toutes les exceptions natives mais n'est pas obligatoire.", "portee-negation")
+
+    assert only("C'est pas grave.", "negation-incomplete")
+    assert not only("Il n'y a pas de cache.", "negation-incomplete")
+    assert not only("Il ne faut pas redémarrer.", "negation-incomplete")
+
+    assert only("Envoyez un e-mail et/ou un SMS.", "et-ou")
+    assert only("Lisez les journaux, les traces, etc.", "enumeration-ouverte")
+
+    # Formats.
+    assert only("Le quota est de 1.500 requêtes.", "format-ambigu")
+    assert only("Le job a tourné le 03/04/2026.", "format-ambigu")
+    for ok in ("La version 3.11 est requise.", "Adresse 192.168.1.1.", "Le délai est de 0,125 s.",
+               "Le quota est de 1 500 requêtes."):
+        assert not only(ok, "format-ambigu"), ok
+
+    # Valeurs littérales.
+    assert only("Lancez « make_install ».", "valeur-litterale")
+    assert only("Ouvrez « config/app.yaml ».", "valeur-litterale")
+    assert not only("Le mot « fichier » suffit.", "valeur-litterale")
+
+    assert only("Supprimez les éventuels doublons.", "faux-ami")
+    assert only("Installez la librairie.", "faux-ami")
+    assert not only("Installez la bibliothèque.", "faux-ami")
+
+    # Conditionnel de politesse et tournures impersonnelles.
+    assert only("Pourriez-vous relancer le job ?", "conditionnel-politesse")
+    assert only("Il faudrait vider le cache.", "conditionnel-politesse")
+    assert only("Il faut redémarrer le service.", "tournure-impersonnelle")
+    assert only("Il est possible de relancer le job.", "tournure-impersonnelle")
+    # « il est possible que » est une précaution : jamais signalée.
+    assert _rules("Il est possible que le cache soit vide.") == []
+    # « vous devriez voir » est une attente, pas une politesse.
+    assert not only("Vous devriez voir un message.", "conditionnel-politesse")
+
+    # Pronoms et connecteurs.
+    assert only("Le client appelle le serveur. Celui-ci répond.", "pronom-ambigu")
+    assert only("Le client appelle le serveur, et ce dernier répond.", "pronom-ambigu")
+    assert not only("Lisez ce dernier exemple.", "pronom-ambigu")
+    assert not only("Le message ressemble à celui-ci :", "pronom-ambigu")
+    # Corpus : « la mise en œuvre » est un nom, « sera passée » est un passif.
+    assert not only("La mise en œuvre du module est simple.", "locution-verbale")
+    assert not only("La valeur sera passée à la méthode.", "temps-compose")
+    assert only("Le job tourne alors que le cache se vide.", "connecteur-ambigu")
+    assert only("Comme le cache est vide, relancez le job.", "connecteur-ambigu")
+    assert not only("Utilisez-le comme le cache.", "connecteur-ambigu")
+
+    assert only("Chaque utilisateur·rice reçoit un e-mail.", "point-median")
+    assert only("Les utilisateur.rice.s reçoivent un e-mail.", "point-median")
+    assert not only("Voir le fichier `app.e`.", "point-median")
+
+    # Point-virgule en fin d'élément de liste : message dédié.
+    findings, _ = lint("- Ouvrez le fichier ;\n- Lisez la ligne.")
+    assert "fin d'élément de liste" in findings[0]["message"], findings
+
+    # Rotation de noms français et anglais.
+    assert "rotation-synonymes" in _rules("Clonez le dépôt. Le repo contient le code.")
+    assert "rotation-synonymes" not in _rules("Les données sont chiffrées au repos. Clonez le dépôt.")
 
     # Le résultat JSON garde le format du linter d'origine.
     findings, words = lint("Texte ; court.")
