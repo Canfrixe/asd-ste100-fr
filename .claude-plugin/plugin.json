@@ -1,0 +1,8 @@
+{
+  "name": "asd-ste100-fr",
+  "description": "Réécrit un français ambigu en français technique simplifié (adaptation française d'ASD-STE100, d'après danyuchn/asd-ste100-skill)",
+  "version": "0.4.1-fr.1",
+  "author": { "name": "Canfrixe" },
+  "repository": "https://github.com/Canfrixe/asd-ste100-fr",
+  "license": "MIT"
+}

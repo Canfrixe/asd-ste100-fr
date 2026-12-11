@@ -1,0 +1,11 @@
+{
+  "name": "asd-ste100-fr",
+  "description": "Le skill asd-ste100-fr en plugin Claude Code",
+  "owner": { "name": "Canfrixe" },
+  "plugins": [
+    {
+      "name": "asd-ste100-fr",
+      "source": "./"
+    }
+  ]
+}

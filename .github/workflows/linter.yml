@@ -1,0 +1,22 @@
+name: linter
+
+on: [push, pull_request]
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests intégrés
+        run: python scripts/ste-lint-fr.py --selftest
+      - name: Le fichier de cas limites rend exactement 2 alertes
+        run: |
+          set +e
+          python scripts/ste-lint-fr.py --json examples/cas-limites-linter.md > out.json
+          code=$?
+          set -e
+          test "$code" -eq 1
+          python -c "import json; d = json.load(open('out.json')); assert d['count'] == 2, d"
